@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-white text-gray-900;
+}
+
+button {
+  @apply transition-all duration-200;
+}
+
+a {
+  @apply text-primary hover:text-secondary transition-colors;
+}
