@@ -15,6 +15,7 @@ class AnalysisResponse(BaseModel):
     status: str
     sql_query: Optional[str] = None
     result_json: Optional[dict] = None
+    chart_json: Optional[dict] = None
     created_at: str
     updated_at: Optional[str] = None
 

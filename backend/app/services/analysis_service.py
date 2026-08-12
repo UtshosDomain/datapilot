@@ -1,5 +1,6 @@
 """Analysis service for SQL generation and execution"""
 import duckdb
+import json
 from datetime import datetime
 from pathlib import Path
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from app.models.analysis import Analysis
 from app.models.dataset import Dataset, DatasetProfile
 from app.services.dataset_service import DatasetService
 from app.services.llm_service import LLMService
+from app.services.visualization_service import VisualizationService
 
 
 class AnalysisService:
@@ -50,6 +52,21 @@ class AnalysisService:
     def update_analysis_result(db: Session, analysis: Analysis, sql: str, result: dict) -> Analysis:
         analysis.sql_query = sql
         analysis.result_json = result
+        
+        # Generate visualizations
+        try:
+            charts = VisualizationService.analyze_and_suggest_charts(
+                columns=result.get("columns", []),
+                rows=result.get("rows", []),
+                question=analysis.question,
+            )
+            if charts:
+                # Store the first chart as primary visualization
+                analysis.chart_json = charts[0]
+        except Exception as e:
+            # Visualization generation failures don't block analysis
+            pass
+        
         analysis.status = "completed"
         analysis.updated_at = datetime.utcnow()
         db.add(analysis)

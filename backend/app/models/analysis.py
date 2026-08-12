@@ -18,6 +18,7 @@ class Analysis(Base):
     status = Column(String(50), nullable=False, default="pending")
     sql_query = Column(String(4096), nullable=True)
     result_json = Column(JSON, nullable=True)
+    chart_json = Column(JSON, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, onupdate=datetime.utcnow)
 
