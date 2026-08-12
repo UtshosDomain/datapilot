@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import apiClient from "@/lib/api";
 import { Dataset } from "@/types";
 
@@ -54,6 +55,20 @@ export default function DatasetDetailPage() {
                 <p className="text-sm text-gray-500">Columns</p>
                 <p className="font-medium">{dataset.column_count}</p>
               </div>
+            </div>
+            <div className="mt-6 flex gap-4">
+              <Link
+                href={`/datasets/${datasetId}/analyze`}
+                className="inline-block px-6 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+              >
+                Analyze Data
+              </Link>
+              <Link
+                href="/datasets"
+                className="inline-block px-6 py-2 bg-gray-200 text-gray-900 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
+              >
+                Back to Datasets
+              </Link>
             </div>
           </div>
         </div>

@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.analysis import Analysis
-from app.models.dataset import Dataset
+from app.models.dataset import Dataset, DatasetProfile
 from app.services.dataset_service import DatasetService
+from app.services.llm_service import LLMService
 
 
 class AnalysisService:
@@ -55,3 +56,41 @@ class AnalysisService:
         db.commit()
         db.refresh(analysis)
         return analysis
+
+    @staticmethod
+    def get_analysis(db: Session, analysis_id: str) -> Analysis:
+        """Get analysis by ID"""
+        return db.query(Analysis).filter(Analysis.id == analysis_id).first()
+
+    @staticmethod
+    def generate_sql_from_question(db: Session, dataset_id: str, question: str) -> str:
+        """Generate SQL query from natural language question using LLM"""
+        dataset = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+        if not dataset:
+            raise ValueError("Dataset not found")
+
+        # Get dataset profile for context
+        profile = db.query(DatasetProfile).filter(
+            DatasetProfile.dataset_id == dataset_id
+        ).first()
+
+        # Build schema info
+        file_path = Path(settings.UPLOAD_DIR) / dataset.file_name
+        if not file_path.exists():
+            raise ValueError("Dataset file not found")
+
+        df = DatasetService.load_dataframe(str(file_path))
+        schema_info = f"Columns: {', '.join([f'{col} ({dtype})' for col, dtype in zip(df.columns, df.dtypes)])}"
+
+        # Use LLM to generate SQL
+        try:
+            llm = LLMService()
+            sql = llm.generate_sql_for_question(
+                question=question,
+                schema=schema_info,
+                dataset_name="dataset",
+                profile=profile.profile_json if profile else None,
+            )
+            return sql
+        except Exception as e:
+            raise ValueError(f"Failed to generate SQL: {str(e)}")
