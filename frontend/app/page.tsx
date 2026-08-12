@@ -16,10 +16,10 @@ export default function Home() {
             Get Started
           </a>
           <a
-            href="/auth/login"
+            href="/datasets/upload"
             className="px-8 py-3 border border-gray-300 rounded-lg font-semibold hover:bg-gray-50 transition"
           >
-            Sign In
+            Upload Dataset
           </a>
         </div>
       </section>
