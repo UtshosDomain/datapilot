@@ -87,7 +87,7 @@ export default function DatasetUploadPage() {
                 ? 'border-primary bg-primary/10 shadow-glow'
                 : file
                   ? 'border-emerald-400/60 bg-emerald-500/5'
-                  : 'border-white/15 bg-white/[0.03] hover:border-primary/50 hover:bg-white/[0.05]'
+                  : 'border-white/10 bg-white/[0.03] hover:border-primary/50 hover:bg-white/[0.05]'
             }`}
           >
             <input

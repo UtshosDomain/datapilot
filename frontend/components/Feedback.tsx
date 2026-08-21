@@ -7,8 +7,8 @@ interface SpinnerProps {
 export function Spinner({ label = 'Loading…' }: SpinnerProps) {
   return (
     <div className="text-center" role="status" aria-live="polite">
-      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
-      <p className="mt-4 text-gray-600">{label}</p>
+      <div className="inline-block animate-spin rounded-full h-9 w-9 border-2 border-white/10 border-t-indigo-400" />
+      <p className="mt-4 text-slate-400 text-sm">{label}</p>
     </div>
   );
 }
@@ -22,15 +22,15 @@ export function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
   if (!message) return null;
   return (
     <div
-      className="bg-red-50 border border-red-200 rounded-lg p-6 mb-8"
+      className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-6 mb-8"
       role="alert"
       aria-live="assertive"
     >
-      <p className="text-red-700">{message}</p>
+      <p className="text-rose-300 text-sm">{message}</p>
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-3 px-4 py-1.5 text-sm border border-red-400 text-red-700 rounded hover:bg-red-100 transition"
+          className="mt-4 px-4 py-1.5 text-sm font-medium border border-rose-400/40 text-rose-200 rounded-lg hover:bg-rose-500/20 transition"
         >
           Try again
         </button>

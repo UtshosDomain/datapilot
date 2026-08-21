@@ -5,6 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
 import Link from 'next/link';
+import Navbar from '@/components/Navbar';
+import { ErrorBanner, Spinner } from '@/components/Feedback';
+import { ArrowRightIcon, DocIcon, ShieldIcon } from '@/components/icons';
 
 const PlotlyChart = dynamic(() => import('@/components/PlotlyChart'), { ssr: false });
 
@@ -57,23 +60,39 @@ interface AnalysisResult {
   updated_at: string | null;
 }
 
+function SectionCard({
+  title,
+  children,
+  className = '',
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`card p-6 sm:p-7 mb-6 ${className}`}>
+      <h2 className="font-display text-lg font-semibold text-white mb-4">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
 function ResultsTable({
   result,
 }: {
   result: NonNullable<AnalysisResult['result_json']>;
 }) {
   return (
-    <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-      <h2 className="text-2xl font-bold text-gray-900 mb-4">Results Table</h2>
+    <SectionCard title="Results table">
       {result.rows.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="min-w-full border-collapse border border-gray-300">
-            <thead className="bg-gray-100">
-              <tr>
+        <div className="overflow-x-auto rounded-xl border border-white/[0.07]">
+          <table className="min-w-full border-collapse">
+            <thead>
+              <tr className="bg-white/[0.04]">
                 {result.columns.map((col) => (
                   <th
                     key={col}
-                    className="border border-gray-300 px-4 py-2 text-left font-semibold text-gray-900"
+                    className="border-b border-white/[0.07] px-4 py-2.5 text-left font-semibold text-slate-300 text-xs uppercase tracking-wider whitespace-nowrap"
                   >
                     {col}
                   </th>
@@ -82,11 +101,11 @@ function ResultsTable({
             </thead>
             <tbody>
               {result.rows.map((row, idx) => (
-                <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                <tr key={idx} className={idx % 2 === 0 ? 'bg-transparent' : 'bg-white/[0.02]'}>
                   {result.columns.map((col) => (
                     <td
                       key={col}
-                      className="border border-gray-300 px-4 py-2 text-gray-700"
+                      className="px-4 py-2.5 text-slate-300 text-sm whitespace-nowrap"
                     >
                       {row[col] !== null && row[col] !== undefined ? String(row[col]) : '—'}
                     </td>
@@ -97,10 +116,10 @@ function ResultsTable({
           </table>
         </div>
       ) : (
-        <p className="text-gray-600">No results found</p>
+        <p className="text-slate-400">No results found</p>
       )}
-      <p className="text-gray-500 text-sm mt-4">{result.rows.length} rows</p>
-    </div>
+      <p className="text-slate-500 text-xs mt-3">{result.rows.length} rows</p>
+    </SectionCard>
   );
 }
 
@@ -140,14 +159,12 @@ export default function AnalysisResultPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
-            <p className="mt-4 text-gray-600">Loading analysis results...</p>
-          </div>
+      <>
+        <Navbar />
+        <div className="max-w-5xl mx-auto pt-40 px-4">
+          <Spinner label="Loading analysis results…" />
         </div>
-      </div>
+      </>
     );
   }
 
@@ -175,56 +192,57 @@ export default function AnalysisResultPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-            <h2 className="text-lg font-semibold text-red-900">Error</h2>
-            <p className="text-red-700 mt-2">{error}</p>
-            <Link href="/datasets" className="inline-block mt-4 text-blue-600 hover:underline">
-              Back to Datasets
-            </Link>
-          </div>
+      <>
+        <Navbar />
+        <div className="max-w-3xl mx-auto px-4 pt-32">
+          <ErrorBanner message={error} />
+          <Link href="/datasets" className="btn-secondary !py-2 text-sm">
+            Back to datasets
+          </Link>
         </div>
-      </div>
+      </>
     );
   }
 
   if (!analysis) {
     return (
-      <div className="min-h-screen bg-gray-50 p-8">
-        <div className="max-w-6xl mx-auto">
-          <p className="text-gray-600">No analysis found</p>
+      <>
+        <Navbar />
+        <div className="max-w-3xl mx-auto px-4 pt-40 text-center text-slate-400">
+          No analysis found.
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <Link href="/datasets" className="text-blue-600 hover:underline text-sm mb-4 inline-block">
-            ← Back to Datasets
-          </Link>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Analysis Results</h1>
-          <p className="text-gray-600">{analysis.question}</p>
-        </div>
+    <>
+      <Navbar />
 
-        {/* Status Badge */}
-        <div className="mb-8 flex flex-wrap items-center gap-3">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-32 pb-8 w-full">
+        {/* Header */}
+        <Link href="/analyses" className="text-sm text-slate-400 hover:text-white transition-colors inline-flex items-center gap-1.5 mb-6">
+          ← Back to analyses
+        </Link>
+        <p className="badge-pill mb-3 !py-1">Analysis result</p>
+        <h1 className="font-display text-2xl sm:text-4xl font-bold text-white tracking-tight leading-tight break-words">
+          “{analysis.question}”
+        </h1>
+
+        {/* Status + actions */}
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           {analysis.status === 'completed' && (
-            <span className="inline-block bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-semibold">
+            <span className="inline-flex items-center gap-1.5 border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 px-3 py-1 rounded-full text-sm font-semibold">
               ✓ Completed
             </span>
           )}
           {analysis.status === 'failed' && (
-            <span className="inline-block bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-semibold">
+            <span className="inline-flex items-center gap-1.5 border border-rose-400/30 bg-rose-400/10 text-rose-300 px-3 py-1 rounded-full text-sm font-semibold">
               ✗ Failed
             </span>
           )}
           {analysis.status === 'pending' && (
-            <span className="inline-block bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold">
+            <span className="inline-flex items-center gap-1.5 border border-amber-400/30 bg-amber-400/10 text-amber-300 px-3 py-1 rounded-full text-sm font-semibold">
               ⏳ Pending
             </span>
           )}
@@ -237,115 +255,124 @@ export default function AnalysisResultPage() {
             <button
               onClick={handleGenerateReport}
               disabled={generating}
-              className="px-4 py-1 bg-blue-600 text-white rounded-full text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+              className="btn-primary !py-2 !px-4 text-sm"
             >
-              {generating ? 'Generating…' : 'Generate Report'}
+              {generating ? (
+                <span className="h-3.5 w-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              ) : (
+                <DocIcon className="h-4 w-4" />
+              )}
+              Generate report
             </button>
           )}
           {generateError && (
-            <span className="text-sm text-red-600">{generateError}</span>
+            <span className="text-sm text-rose-400">{generateError}</span>
           )}
         </div>
 
-        {/* Phase 6: Summary narrative */}
+        {/* Summary narrative */}
         {analysis.summary_text && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Summary</h2>
-            <p className="text-gray-800 leading-relaxed">{analysis.summary_text}</p>
+          <div className="card relative overflow-hidden p-6 sm:p-8 mt-8 mb-6">
+            <div className="orb w-[20rem] h-[20rem] -top-24 -right-24 bg-indigo-600/15" aria-hidden="true" />
+            <div className="relative">
+              <h2 className="font-display text-lg font-semibold text-gradient mb-3">Executive summary</h2>
+              <p className="text-slate-200 leading-relaxed whitespace-pre-wrap">{analysis.summary_text}</p>
+            </div>
           </div>
         )}
 
-        {/* Phase 6: Findings */}
+        {/* Findings */}
         {analysis.findings && analysis.findings.length > 0 && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Key Findings</h2>
-            <ul className="space-y-2">
+          <SectionCard title="Key findings">
+            <ul className="space-y-2.5">
               {analysis.findings.map((finding, i) => (
                 <li key={i} className="flex items-start gap-3">
-                  <span className="mt-1.5 inline-block w-2 h-2 bg-blue-600 rounded-full flex-shrink-0" />
-                  <span className="text-gray-800">{finding}</span>
+                  <span className="mt-[7px] inline-block h-1.5 w-1.5 rounded-full bg-gradient-to-r from-indigo-400 to-violet-400 shrink-0 shadow-glow" />
+                  <span className="text-sm text-slate-200 leading-relaxed">{finding}</span>
                 </li>
               ))}
             </ul>
-          </div>
+          </SectionCard>
         )}
 
-        {/* Phase 6: Plan interpretation */}
+        {/* Plan interpretation */}
         {analysis.plan && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-8">
+          <div className="rounded-2xl border border-indigo-400/25 bg-indigo-500/[0.08] p-6 sm:p-7 mb-6">
             <div className="flex items-start justify-between gap-4 mb-2">
-              <h2 className="text-lg font-semibold text-blue-900">Plan</h2>
-              <span className="text-xs uppercase tracking-wide text-blue-700 font-semibold">
+              <h2 className="font-display text-lg font-semibold text-indigo-200">Plan</h2>
+              <span className="text-[11px] uppercase tracking-wider text-indigo-300/80 font-mono shrink-0">
                 {analysis.plan.primary_tool} · {analysis.plan.expected_output_type}
               </span>
             </div>
-            <p className="text-blue-900">{analysis.plan.interpretation}</p>
-            <p className="text-xs text-blue-700 mt-2">
-              Complexity {(analysis.plan.complexity_score * 100).toFixed(0)}% ·
-              {' '}{analysis.plan.step_count} step{analysis.plan.step_count === 1 ? '' : 's'} planned
+            <p className="text-indigo-100/90 text-sm leading-relaxed">{analysis.plan.interpretation}</p>
+            <p className="text-xs text-indigo-300/70 mt-3">
+              Complexity {(analysis.plan.complexity_score * 100).toFixed(0)}% ·{' '}
+              {analysis.plan.step_count} step{analysis.plan.step_count === 1 ? '' : 's'} planned
             </p>
           </div>
         )}
 
         {/* Chart Visualization */}
         {analysis.chart_json && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Visualization</h2>
+          <SectionCard title="Visualization">
             <PlotlyChart spec={analysis.chart_json} />
-          </div>
+          </SectionCard>
         )}
 
-        {/* SQL Code Section */}
+        {/* SQL Code */}
         {analysis.sql_query && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+          <SectionCard title="Generated SQL">
             <button
               onClick={() => setShowCode(!showCode)}
-              className="flex items-center justify-between w-full text-lg font-semibold text-gray-900"
+              className="flex items-center justify-between w-full text-sm font-medium text-slate-300 hover:text-white"
+              aria-expanded={showCode}
             >
-              <span>Generated SQL</span>
-              <span className="text-gray-500">{showCode ? '▼' : '▶'}</span>
+              <span>{showCode ? 'Hide query' : 'Show query'}</span>
+              <span className="text-slate-500">{showCode ? '▼' : '▶'}</span>
             </button>
             {showCode && (
-              <div className="mt-4 bg-gray-900 text-green-400 p-4 rounded font-mono text-sm overflow-x-auto">
-                <pre>{analysis.sql_query}</pre>
+              <div className="mt-4 rounded-xl bg-night-950 border border-white/[0.07] p-4 overflow-x-auto">
+                <pre className="font-mono text-xs text-emerald-300/90 leading-relaxed">{analysis.sql_query}</pre>
               </div>
             )}
-          </div>
+          </SectionCard>
         )}
 
-        {/* Phase 6: Multi-step execution log */}
+        {/* Execution log */}
         {analysis.steps && analysis.steps.length > 0 && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+          <SectionCard title={`Execution steps (${analysis.steps.length})`}>
             <button
               onClick={() => setShowSteps(!showSteps)}
-              className="flex items-center justify-between w-full text-lg font-semibold text-gray-900"
+              className="flex items-center justify-between w-full text-sm font-medium text-slate-300 hover:text-white"
+              aria-expanded={showSteps}
             >
-              <span>Execution Steps ({analysis.steps.length})</span>
-              <span className="text-gray-500">{showSteps ? '▼' : '▶'}</span>
+              <span>{showSteps ? 'Collapse' : 'Expand'}</span>
+              <span className="text-slate-500">{showSteps ? '▼' : '▶'}</span>
             </button>
             {showSteps && (
               <div className="mt-4 space-y-3">
                 {analysis.steps.map((step) => (
-                  <div key={step.step_number} className="border border-gray-200 rounded p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-sm font-semibold text-gray-900">
-                        Step {step.step_number}: {step.description}
+                  <div key={step.step_number} className="rounded-xl border border-white/[0.07] bg-night-800/60 p-4">
+                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                      <span className="text-sm font-medium text-white">
+                        <span className="text-primary-soft font-mono mr-2">{step.step_number}</span>
+                        {step.description}
                       </span>
                       <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
+                        className={`text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${
                           step.error
-                            ? 'bg-red-100 text-red-700'
-                            : 'bg-green-100 text-green-700'
+                            ? 'border border-rose-400/30 bg-rose-400/10 text-rose-300'
+                            : 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
                         }`}
                       >
                         {step.error ? 'Failed' : `${step.row_count ?? 0} rows`}
                       </span>
                     </div>
                     {step.error && (
-                      <p className="text-sm text-red-700 mt-1">{step.error}</p>
+                      <p className="text-xs text-rose-300 mt-1">{step.error}</p>
                     )}
                     {step.columns && (
-                      <p className="text-xs text-gray-600 mt-1">
+                      <p className="text-xs text-slate-500 mt-1.5 font-mono">
                         Columns: {step.columns.join(', ')}
                       </p>
                     )}
@@ -353,40 +380,50 @@ export default function AnalysisResultPage() {
                 ))}
               </div>
             )}
-          </div>
+          </SectionCard>
         )}
 
-        {/* Results Section */}
+        {/* Results */}
         {analysis.result_json && (
           <ResultsTable result={analysis.result_json} />
         )}
 
-        {/* Phase 6: Recommendations */}
+        {/* Recommendations */}
         {analysis.recommendations && analysis.recommendations.length > 0 && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Recommended Follow-ups</h2>
-            <ul className="space-y-2">
+          <SectionCard title="Recommended follow-ups">
+            <ul className="space-y-2.5">
               {analysis.recommendations.map((rec, i) => (
                 <li key={i} className="flex items-start gap-3">
-                  <span className="mt-1.5 inline-block w-2 h-2 bg-purple-600 rounded-full flex-shrink-0" />
-                  <span className="text-gray-800">{rec}</span>
+                  <span className="mt-[7px] inline-block h-1.5 w-1.5 rounded-full bg-fuchsia-400 shrink-0" />
+                  <span className="text-sm text-slate-200 leading-relaxed">{rec}</span>
                 </li>
               ))}
             </ul>
-          </div>
+          </SectionCard>
         )}
 
-        {/* Phase 6: Validation */}
+        {/* Validation */}
         {analysis.validation && (
-          <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Validation</h2>
-            <p className="text-sm text-gray-600 mb-3">
-              Confidence: {(analysis.validation.confidence_level * 100).toFixed(0)}%
-            </p>
+          <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.05] p-6 sm:p-7 mb-6">
+            <div className="flex items-center gap-2.5 mb-4">
+              <ShieldIcon className="h-5 w-5 text-emerald-300" />
+              <h2 className="font-display text-lg font-semibold text-white">Validation report</h2>
+            </div>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="flex-1 h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                  style={{ width: `${Math.round(analysis.validation.confidence_level * 100)}%` }}
+                />
+              </div>
+              <span className="font-display font-bold text-emerald-300 text-sm shrink-0">
+                {(analysis.validation.confidence_level * 100).toFixed(0)}% confidence
+              </span>
+            </div>
             {analysis.validation.verified_claims.length > 0 && (
-              <div className="mb-3">
-                <h3 className="text-sm font-semibold text-green-700 mb-1">Verified claims</h3>
-                <ul className="text-sm text-gray-700 list-disc list-inside">
+              <div className="mb-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1.5">Verified claims</h3>
+                <ul className="text-sm text-slate-300 list-disc list-inside space-y-1">
                   {analysis.validation.verified_claims.map((c, i) => (
                     <li key={i}>{c}</li>
                   ))}
@@ -394,9 +431,9 @@ export default function AnalysisResultPage() {
               </div>
             )}
             {analysis.validation.questionable_claims.length > 0 && (
-              <div className="mb-3">
-                <h3 className="text-sm font-semibold text-amber-700 mb-1">Questionable claims</h3>
-                <ul className="text-sm text-gray-700 list-disc list-inside">
+              <div className="mb-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1.5">Questionable claims</h3>
+                <ul className="text-sm text-slate-300 list-disc list-inside space-y-1">
                   {analysis.validation.questionable_claims.map((c, i) => (
                     <li key={i}>{c}</li>
                   ))}
@@ -405,8 +442,8 @@ export default function AnalysisResultPage() {
             )}
             {analysis.validation.concerns.length > 0 && (
               <div>
-                <h3 className="text-sm font-semibold text-red-700 mb-1">Concerns</h3>
-                <ul className="text-sm text-gray-700 list-disc list-inside">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-rose-400 mb-1.5">Concerns</h3>
+                <ul className="text-sm text-slate-300 list-disc list-inside space-y-1">
                   {analysis.validation.concerns.map((c, i) => (
                     <li key={i}>{c}</li>
                   ))}
@@ -417,27 +454,30 @@ export default function AnalysisResultPage() {
         )}
 
         {/* Metadata */}
-        <div className="mt-8 pt-6 border-t border-gray-200 text-sm text-gray-600">
-          <p>Created: {new Date(analysis.created_at).toLocaleString()}</p>
+        <div className="mt-10 pt-6 border-t border-white/[0.06] text-xs text-slate-500 flex flex-wrap gap-x-6 gap-y-1">
+          <span>Created: {new Date(analysis.created_at).toLocaleString()}</span>
           {analysis.updated_at && (
-            <p>Updated: {new Date(analysis.updated_at).toLocaleString()}</p>
+            <span>Updated: {new Date(analysis.updated_at).toLocaleString()}</span>
           )}
+          <Link href={`/datasets/${analysis.dataset_id}`} className="inline-flex items-center gap-1 hover:text-white transition-colors">
+            View dataset <ArrowRightIcon className="h-3 w-3" />
+          </Link>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
 function ValidationBadge({ validation }: { validation: ValidationSummary }) {
   const map = {
-    valid: { bg: 'bg-green-100', text: 'text-green-800', icon: '✓' },
-    needs_revision: { bg: 'bg-amber-100', text: 'text-amber-800', icon: '⚠' },
-    uncertain: { bg: 'bg-gray-100', text: 'text-gray-800', icon: '?' },
+    valid: { classes: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300', icon: '✓' },
+    needs_revision: { classes: 'border-amber-400/30 bg-amber-400/10 text-amber-300', icon: '⚠' },
+    uncertain: { classes: 'border-white/15 bg-white/5 text-slate-300', icon: '?' },
   } as const;
   const style = map[validation.validation_status as keyof typeof map] ?? map.uncertain;
   return (
     <span
-      className={`inline-block ${style.bg} ${style.text} px-3 py-1 rounded-full text-sm font-semibold`}
+      className={`inline-flex items-center gap-1.5 border ${style.classes} px-3 py-1 rounded-full text-sm font-semibold`}
     >
       {style.icon} Validation: {validation.validation_status} (
       {(validation.confidence_level * 100).toFixed(0)}%)

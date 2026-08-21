@@ -91,7 +91,7 @@ export default function AnalysesPage() {
               const badge = STATUS_BADGE[analysis.status] || {
                 label: analysis.status,
                 dot: 'bg-slate-400',
-                classes: 'text-slate-300 border-white/15 bg-white/5',
+                classes: 'text-slate-300 border-white/10 bg-white/5',
               };
               return (
                 <Link
