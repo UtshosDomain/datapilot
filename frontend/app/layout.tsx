@@ -16,11 +16,17 @@ export default function RootLayout({
                 DataPilot
               </Link>
               <div className="flex gap-4">
-                <Link href="/auth/login" className="text-gray-600 hover:text-primary">
-                  Login
+                <Link href="/datasets" className="text-gray-600 hover:text-primary">
+                  Datasets
                 </Link>
-                <Link href="/auth/register" className="text-gray-600 hover:text-primary">
-                  Register
+                <Link href="/analyses" className="text-gray-600 hover:text-primary">
+                  Analyses
+                </Link>
+                <Link href="/reports" className="text-gray-600 hover:text-primary">
+                  Reports
+                </Link>
+                <Link href="/dashboard" className="text-gray-600 hover:text-primary">
+                  Dashboard
                 </Link>
               </div>
             </nav>

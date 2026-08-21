@@ -1,8 +1,20 @@
-"""Analysis service for SQL generation and execution"""
+"""Analysis service for SQL generation and execution.
+
+Phase 6: ``run_analysis_pipeline`` is the new orchestrator entrypoint and is
+the only path used by the API. The lower-level helpers (``generate_sql_*``,
+``execute_sql_on_dataset``) are retained as building blocks used inside the
+planner orchestrator.
+
+Phase 9: all ID-based lookups coerce strings via :func:`coerce_uuid`, SQL
+execution reuses the dataset DataFrame cache, and chart-generation failures
+are logged instead of swallowed silently.
+"""
 import duckdb
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -10,17 +22,24 @@ from app.models.analysis import Analysis
 from app.models.dataset import Dataset, DatasetProfile
 from app.services.dataset_service import DatasetService
 from app.services.llm_service import LLMService
+from app.services.planner_service import PlannerOrchestrator
 from app.services.visualization_service import VisualizationService
+from app.utils.ids import coerce_uuid
+
+
+logger = logging.getLogger(__name__)
 
 
 class AnalysisService:
-    """Service for analysis processing"""
+    """Service for analysis processing."""
 
     @staticmethod
-    def create_analysis_record(db: Session, user_id: str, dataset_id: str, question: str) -> Analysis:
+    def create_analysis_record(
+        db: Session, user_id: str, dataset_id: str, question: str
+    ) -> Analysis:
         analysis = Analysis(
-            user_id=user_id,
-            dataset_id=dataset_id,
+            user_id=coerce_uuid(user_id),
+            dataset_id=coerce_uuid(dataset_id),
             question=question,
             status="pending",
         )
@@ -28,6 +47,24 @@ class AnalysisService:
         db.commit()
         db.refresh(analysis)
         return analysis
+
+    # ------------------------------------------------------------------
+    # Phase 6: orchestrator entrypoint
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def run_analysis_pipeline(
+        db: Session,
+        analysis: Analysis,
+        history: Optional[list[dict]] = None,
+    ) -> Analysis:
+        """Run the full Plan -> Execute -> Respond -> Validate pipeline."""
+        orchestrator = PlannerOrchestrator()
+        return orchestrator.run_full_pipeline(db, analysis, history=history)
+
+    # ------------------------------------------------------------------
+    # Legacy building blocks (still used by the orchestrator)
+    # ------------------------------------------------------------------
 
     @staticmethod
     def execute_sql_on_dataset(db: Session, analysis: Analysis, sql: str) -> dict:
@@ -38,7 +75,9 @@ class AnalysisService:
         file_path = Path(settings.UPLOAD_DIR) / dataset.file_name
         if not file_path.exists():
             raise ValueError("Dataset file not found")
-        df = DatasetService.load_dataframe(str(file_path))
+        # Cached load: repeated queries against the same uploaded file skip
+        # the CSV/XLSX/Parquet re-parse entirely.
+        df = DatasetService.load_dataframe(str(file_path), use_cache=True)
 
         con = duckdb.connect(database=":memory:")
         con.register("dataset", df)
@@ -49,11 +88,12 @@ class AnalysisService:
         }
 
     @staticmethod
-    def update_analysis_result(db: Session, analysis: Analysis, sql: str, result: dict) -> Analysis:
+    def update_analysis_result(
+        db: Session, analysis: Analysis, sql: str, result: dict
+    ) -> Analysis:
         analysis.sql_query = sql
         analysis.result_json = result
-        
-        # Generate visualizations
+
         try:
             charts = VisualizationService.analyze_and_suggest_charts(
                 columns=result.get("columns", []),
@@ -61,12 +101,12 @@ class AnalysisService:
                 question=analysis.question,
             )
             if charts:
-                # Store the first chart as primary visualization
                 analysis.chart_json = charts[0]
-        except Exception as e:
-            # Visualization generation failures don't block analysis
-            pass
-        
+        except Exception as exc:  # noqa: BLE001 - chart is optional decoration
+            logger.warning(
+                "Chart generation failed for analysis %s: %s", analysis.id, exc
+            )
+
         analysis.status = "completed"
         analysis.updated_at = datetime.utcnow()
         db.add(analysis)
@@ -75,39 +115,95 @@ class AnalysisService:
         return analysis
 
     @staticmethod
-    def get_analysis(db: Session, analysis_id: str) -> Analysis:
-        """Get analysis by ID"""
-        return db.query(Analysis).filter(Analysis.id == analysis_id).first()
+    def get_analysis(db: Session, analysis_id: str) -> Optional[Analysis]:
+        try:
+            analysis_uuid = coerce_uuid(analysis_id)
+        except ValueError:
+            return None
+        return db.query(Analysis).filter(Analysis.id == analysis_uuid).first()
 
     @staticmethod
-    def generate_sql_from_question(db: Session, dataset_id: str, question: str) -> str:
-        """Generate SQL query from natural language question using LLM"""
-        dataset = db.query(Dataset).filter(Dataset.id == dataset_id).first()
+    def list_analyses(
+        db: Session,
+        user_id: str,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[Analysis]:
+        try:
+            user_uuid = coerce_uuid(user_id)
+        except ValueError:
+            return []
+        return (
+            db.query(Analysis)
+            .filter(Analysis.user_id == user_uuid)
+            .order_by(Analysis.created_at.desc())
+            .offset(max(offset, 0))
+            .limit(min(max(limit, 1), 200))
+            .all()
+        )
+
+    @staticmethod
+    def list_analyses_for_dataset(
+        db: Session,
+        user_id: str,
+        dataset_id: str,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[Analysis]:
+        try:
+            user_uuid = coerce_uuid(user_id)
+            dataset_uuid = coerce_uuid(dataset_id)
+        except ValueError:
+            return []
+        return (
+            db.query(Analysis)
+            .filter(
+                Analysis.user_id == user_uuid,
+                Analysis.dataset_id == dataset_uuid,
+            )
+            .order_by(Analysis.created_at.desc())
+            .offset(max(offset, 0))
+            .limit(min(max(limit, 1), 200))
+            .all()
+        )
+
+    @staticmethod
+    def generate_sql_from_question(
+        db: Session, dataset_id: str, question: str
+    ) -> str:
+        try:
+            dataset_uuid = coerce_uuid(dataset_id)
+        except ValueError:
+            raise ValueError("Dataset not found")
+        dataset = db.query(Dataset).filter(Dataset.id == dataset_uuid).first()
         if not dataset:
             raise ValueError("Dataset not found")
 
-        # Get dataset profile for context
-        profile = db.query(DatasetProfile).filter(
-            DatasetProfile.dataset_id == dataset_id
-        ).first()
+        profile = (
+            db.query(DatasetProfile)
+            .filter(DatasetProfile.dataset_id == dataset_uuid)
+            .first()
+        )
 
-        # Build schema info
         file_path = Path(settings.UPLOAD_DIR) / dataset.file_name
         if not file_path.exists():
             raise ValueError("Dataset file not found")
 
-        df = DatasetService.load_dataframe(str(file_path))
-        schema_info = f"Columns: {', '.join([f'{col} ({dtype})' for col, dtype in zip(df.columns, df.dtypes)])}"
+        df = DatasetService.load_dataframe(str(file_path), use_cache=True)
+        schema_info = (
+            "Columns: "
+            + ", ".join(
+                f"{col} ({dtype})" for col, dtype in zip(df.columns, df.dtypes)
+            )
+        )
 
-        # Use LLM to generate SQL
         try:
             llm = LLMService()
-            sql = llm.generate_sql_for_question(
+            return llm.generate_sql_for_question(
                 question=question,
                 schema=schema_info,
                 dataset_name="dataset",
                 profile=profile.profile_json if profile else None,
             )
-            return sql
         except Exception as e:
             raise ValueError(f"Failed to generate SQL: {str(e)}")

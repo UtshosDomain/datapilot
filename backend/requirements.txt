@@ -13,6 +13,9 @@ psycopg2-binary==2.9.9
 # Authentication
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+# passlib 1.7.4 is incompatible with bcrypt>=4.1 (removed __about__ module);
+# 4.0.1 is the last known-good pairing.
+bcrypt==4.0.1
 python-dotenv==1.0.0
 
 # Data Processing
@@ -40,3 +43,6 @@ mypy==1.7.1
 
 # Logging
 python-json-logger==2.0.7
+
+# PDF generation (Phase 8)
+reportlab==4.0.9

@@ -28,6 +28,8 @@ Base = declarative_base()
 from app.models import user  # noqa: F401
 from app.models import dataset  # noqa: F401
 from app.models import analysis  # noqa: F401
+from app.models import conversation  # noqa: F401
+from app.models import report  # noqa: F401
 
 
 def get_db():

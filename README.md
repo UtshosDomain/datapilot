@@ -2,93 +2,167 @@
 
 **Your AI Data Analyst**
 
-A production-grade AI-powered data analytics platform that enables users to upload datasets and ask natural-language questions, receiving accurate, validated analytical insights without needing to write SQL or Python.
+A production-grade AI-powered data analytics platform: upload a dataset, ask
+questions in natural language, and receive **accurate, validated** analytical
+insights — complete with generated SQL, results tables, charts, multi-turn
+conversations, and downloadable business reports — without writing SQL or Python.
+
+---
+
+## Feature Overview (Phases 1–8 complete)
+
+| Capability | What you get |
+|---|---|
+| **Auth** | JWT register/login, bcrypt-hashed passwords, case-insensitive emails |
+| **Datasets** | CSV / XLSX / Parquet upload with automatic profiling (nulls, uniques, samples) |
+| **Analysis pipeline** | Plan → Execute → Respond → Validate. The LLM decomposes your question into steps, runs SQL over DuckDB, writes an executive summary with findings & recommendations, then validates its own claims with confidence scoring |
+| **Graceful degradation** | Every LLM stage has a deterministic fallback — an outage never crashes the product |
+| **Visualizations** | Auto-suggested Plotly charts from result shapes |
+| **Conversations** | Multi-turn chat per dataset; the planner is primed with recent history |
+| **Reports** | One-click business report (exec summary, findings, recommendations, validation verdict, methodology, results) as HTML + cached PDF download |
+
+Phase completion details live in [`PHASE6_COMPLETE.md`](./PHASE6_COMPLETE.md),
+[`PHASE7_COMPLETE.md`](./PHASE7_COMPLETE.md), [`PHASE8_COMPLETE.md`](./PHASE8_COMPLETE.md),
+and [`PHASE9_COMPLETE.md`](./PHASE9_COMPLETE.md).
+
+---
 
 ## Quick Start
 
 ### Prerequisites
 
-- Docker & Docker Compose
-- Python 3.11+ (for local development)
-- Node.js 18+ (for frontend development)
+- Python 3.11+
+- Node.js 18+
+- PostgreSQL *(optional for local dev/testing — tests run on SQLite)*
+- Docker & Docker Compose *(optional)*
 
-### Local Development
+### Backend
 
-1. **Clone and Setup**
 ```bash
-cd datapilot
-cp .env.example .env
-# Edit .env with your API keys
+cd backend
+python -m venv ../.venv && source ../.venv/bin/activate  # Windows: ..\.venv\Scripts\activate
+pip install -r requirements.txt
+cp ../.env.example .env                                   # set DATABASE_URL + API keys
+
+uvicorn app.main:app --reload                             # http://localhost:8000
 ```
 
-2. **Start Services**
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                                               # http://localhost:3000
+```
+
+### Database migrations
+
+```bash
+cd backend
+python -m alembic upgrade head
+```
+
+### Docker (alternative)
+
 ```bash
 docker-compose up -d
-```
-
-3. **Run Migrations**
-```bash
 docker-compose exec backend python -m alembic upgrade head
 ```
 
-4. **Access Application**
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API Documentation: http://localhost:8000/docs
+> **Security note:** `ENVIRONMENT != development` refuses to boot with the
+> placeholder JWT secret — set a strong `JWT_SECRET_KEY` before deploying.
 
-5. **Stop Services**
+---
+
+## Running Tests
+
 ```bash
-docker-compose down
+cd backend
+python -m pytest tests/ -q        # 145+ tests; SQLite, no services needed
 ```
 
-## Development Structure
+The suite covers auth, dataset ingestion/profiling, the analysis orchestrator
+(with a scriptable fake LLM), conversations, reports/PDF generation, and
+cross-cutting hardening (error handling, pagination, payload slimming).
+No network access or API keys required.
+
+```bash
+cd frontend
+npx tsc --noEmit                  # typecheck
+npm run build                     # production build check
+```
+
+---
+
+## Project Structure
 
 ```
 datapilot/
-├── frontend/          (Next.js)
-├── backend/           (FastAPI)
-├── docker/            (Docker configurations)
-├── docs/              (Documentation)
-└── scripts/           (Utility scripts)
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/          # REST routers (auth, datasets, analyses,
+│   │   │                    #   conversations, reports, health)
+│   │   ├── core/            # config, global error handlers
+│   │   ├── database/        # engine, session, Alembic migrations
+│   │   ├── models/          # SQLAlchemy ORM models
+│   │   ├── schemas/         # Pydantic request/response contracts
+│   │   ├── services/        # business logic (auth, datasets, planner
+│   │   │                    #   orchestrator, LLM, visualization,
+│   │   │                    #   conversations, reports)
+│   │   └── utils/           # shared helpers (UUID coercion)
+│   └── tests/               # pytest suites per phase/domain
+├── frontend/
+│   ├── app/                 # Next.js App Router pages
+│   ├── components/          # Plotly chart wrapper, feedback UI
+│   ├── hooks/               # auth store (zustand)
+│   ├── lib/                 # axios client + auth API
+│   └── types/               # shared TypeScript types
+├── docker/                  # Dockerfiles
+├── docs/                    # API.md, DEVELOPMENT.md
+└── docker-compose.yml
 ```
 
-## Phase 1 Deliverables
+---
 
-- ✓ Docker Compose environment
-- ✓ PostgreSQL with schema and migrations
-- ✓ FastAPI scaffold with health checks
-- ✓ User authentication (register, login, logout)
-- ✓ Next.js frontend scaffold
-- ✓ Basic navigation and dashboard
+## Architecture: An Analysis Request
+
+```
+POST /api/v1/analyses {dataset_id, question, conversation_id?}
+        │
+        ▼
+PlannerOrchestrator.run_full_pipeline
+        │
+        ├─ 1. PLAN      LLM decomposes question → AnalysisPlan (steps w/ SQL)
+        ├─ 2. EXECUTE   DuckDB runs each SQL step against the dataset
+        │               (DataFrame cache skips re-parsing on repeat queries)
+        ├─ 3. RESPOND   LLM writes summary + findings + recommendations
+        └─ 4. VALIDATE  LLM verdict ⊕ deterministic NaN/empty sanity checks
+                        → status + confidence score persisted on the row
+        │
+        ▼
+201 AnalysisResponse (sql, results, chart, plan, validation, steps log)
+```
+
+Every stage output is persisted (`plan_json`, `validation_json`, …) so the UI
+and reports replay results without re-running the LLM.
+
+---
 
 ## Documentation
 
-- [Technical Design Document](../TECHNICAL_DESIGN_DOCUMENT.md)
+- [API Reference](./docs/API.md) — full endpoint catalog
 - [Development Guide](./docs/DEVELOPMENT.md)
-- [API Documentation](./docs/API.md)
-- [Architecture](./docs/ARCHITECTURE.md)
+- [Interactive OpenAPI docs](http://localhost:8000/docs) — served by FastAPI at runtime
+- [Technical Design Document](../TECHNICAL_DESIGN_DOCUMENT.md)
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14, TypeScript, Tailwind CSS
-- **Backend**: FastAPI, Python 3.11, PostgreSQL
-- **Data**: DuckDB, Pandas, NumPy
-- **LLM**: OpenAI API, Claude (Anthropic)
-- **Deployment**: Docker, Docker Compose
-
-## Next Steps (Phase 2+)
-
-- Dataset upload and storage
-- Dataset profiling
-- SQL Agent implementation
-- Python Agent and sandbox
-- Visualization generation
-- Analysis planning and validation
+- **Frontend**: Next.js 14, TypeScript, Tailwind CSS, Plotly.js
+- **Backend**: FastAPI, Python 3.11+, SQLAlchemy 2, Alembic
+- **Data**: DuckDB (in-dataset SQL), Pandas, NumPy
+- **LLM**: OpenAI API and/or Claude (Anthropic)
+- **Storage**: PostgreSQL (+ Redis reserved for Phase 10 queues)
 
 ## License
 
 MIT
-
-## Contributing
-
-See CONTRIBUTING.md for contribution guidelines.

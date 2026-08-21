@@ -13,6 +13,13 @@ interface Analysis {
   updated_at: string | null;
 }
 
+const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
+  completed: { label: 'Completed', classes: 'bg-green-100 text-green-800' },
+  failed: { label: 'Failed', classes: 'bg-red-100 text-red-800' },
+  pending: { label: 'Pending', classes: 'bg-yellow-100 text-yellow-800' },
+  running: { label: 'Running', classes: 'bg-blue-100 text-blue-800' },
+};
+
 export default function AnalysesPage() {
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,11 +29,13 @@ export default function AnalysesPage() {
     const fetchAnalyses = async () => {
       try {
         setLoading(true);
-        // This would need to be implemented in the backend
-        // For now, we'll show a placeholder
-        setAnalyses([]);
-      } catch (err) {
-        setError('Failed to load analyses');
+        const token = localStorage.getItem('access_token');
+        const response = await axios.get('/api/v1/analyses/', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setAnalyses(response.data || []);
+      } catch (err: any) {
+        setError(err.response?.data?.detail || 'Failed to load analyses');
       } finally {
         setLoading(false);
       }
@@ -72,37 +81,35 @@ export default function AnalysesPage() {
         </div>
       ) : (
         <div className="grid gap-6">
-          {analyses.map((analysis) => (
-            <Link
-              key={analysis.id}
-              href={`/analyses/${analysis.id}`}
-              className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <h3 className="text-lg font-semibold text-gray-900">{analysis.question}</h3>
-                  <p className="text-gray-600 text-sm mt-1">{new Date(analysis.created_at).toLocaleString()}</p>
+          {analyses.map((analysis) => {
+            const badge = STATUS_BADGE[analysis.status] || {
+              label: analysis.status,
+              classes: 'bg-gray-100 text-gray-800',
+            };
+            return (
+              <Link
+                key={analysis.id}
+                href={`/analyses/${analysis.id}`}
+                className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-semibold text-gray-900 break-words">
+                      {analysis.question}
+                    </h3>
+                    <p className="text-gray-600 text-sm mt-1">
+                      {new Date(analysis.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-block ${badge.classes} px-3 py-1 rounded-full text-sm font-semibold shrink-0`}
+                  >
+                    {badge.label}
+                  </span>
                 </div>
-                <div>
-                  {analysis.status === 'completed' && (
-                    <span className="inline-block bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-semibold">
-                      Completed
-                    </span>
-                  )}
-                  {analysis.status === 'failed' && (
-                    <span className="inline-block bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-semibold">
-                      Failed
-                    </span>
-                  )}
-                  {analysis.status === 'pending' && (
-                    <span className="inline-block bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold">
-                      Pending
-                    </span>
-                  )}
-                </div>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

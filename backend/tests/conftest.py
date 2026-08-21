@@ -1,9 +1,15 @@
-"""Pytest configuration"""
+"""Pytest configuration.
+
+Note: ``app.main`` triggers ``Base.metadata.create_all`` at import time, which
+requires a reachable database. We therefore import it lazily inside the
+fixtures that need the FastAPI app, so pure-schema / orchestrator tests can
+run with ``docker-compose`` down.
+"""
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+
 from app.database.database import Base, get_db
-from app.main import app
 
 
 @pytest.fixture(scope="session")
@@ -28,7 +34,9 @@ def db(test_db):
 
 @pytest.fixture
 def client(db):
-    """Test client"""
+    """Test client. Imports ``app.main`` lazily so non-API tests don't need DB."""
+    from app.main import app  # lazy: triggers Base.metadata.create_all
+
     def override_get_db():
         yield db
 

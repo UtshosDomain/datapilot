@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.core.errors import register_error_handlers
 from app.api.v1 import api_router
 from app.database.database import Base, engine
 
@@ -24,6 +25,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Global error handling (clean 500s with correlation IDs).
+register_error_handlers(app)
 
 # Include routers
 app.include_router(api_router)

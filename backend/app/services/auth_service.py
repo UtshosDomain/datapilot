@@ -57,14 +57,15 @@ class AuthService:
     @staticmethod
     def register_user(db: Session, user_data: UserRegister) -> User:
         """Register new user"""
-        # Check if user exists
-        existing_user = db.query(User).filter(User.email == user_data.email).first()
+        # Check if user exists (emails are stored lowercase)
+        email = user_data.email.strip().lower()
+        existing_user = db.query(User).filter(User.email == email).first()
         if existing_user:
             raise ValueError("User with this email already exists")
 
         # Create new user
         db_user = User(
-            email=user_data.email,
+            email=email,
             password_hash=AuthService.hash_password(user_data.password),
             full_name=user_data.full_name,
         )
@@ -76,7 +77,7 @@ class AuthService:
     @staticmethod
     def login_user(db: Session, email: str, password: str) -> Optional[User]:
         """Authenticate user"""
-        user = db.query(User).filter(User.email == email).first()
+        user = db.query(User).filter(User.email == email.strip().lower()).first()
         if not user:
             return None
         if not AuthService.verify_password(password, user.password_hash):
@@ -86,4 +87,10 @@ class AuthService:
     @staticmethod
     def get_user_by_id(db: Session, user_id: str) -> Optional[User]:
         """Get user by ID"""
-        return db.query(User).filter(User.id == user_id).first()
+        from app.utils.ids import coerce_uuid
+
+        try:
+            user_uuid = coerce_uuid(user_id)
+        except ValueError:
+            return None
+        return db.query(User).filter(User.id == user_uuid).first()

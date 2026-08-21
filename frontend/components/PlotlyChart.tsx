@@ -40,13 +40,14 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({ spec, className = '' }
   React.useEffect(() => {
     if (!containerRef.current || !spec.data) return;
 
-    // Dynamically import plotly.js
+    // Dynamically import the pre-bundled plotly dist (avoids webpack
+    // polyfill issues from the plotly.js source tree).
     import('plotly.js-dist-min').then((Plotly) => {
-      const data = (spec.data || []) as PlotlyData[];
+      const data = (spec.data || []) as unknown as Plotly.Data[];
       const layout = {
         margin: { l: 50, r: 50, t: 60, b: 50 },
         ...spec.layout,
-      } as PlotlyLayout;
+      } as unknown as Partial<Plotly.Layout>;
 
       Plotly.newPlot(containerRef.current!, data, layout, { responsive: true });
 
