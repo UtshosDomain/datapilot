@@ -1,5 +1,18 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
+import { Inter, Space_Grotesk } from 'next/font/google';
+import './globals.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-body',
+  display: 'swap',
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  variable: '--font-display',
+  display: 'swap',
+});
 
 export default function RootLayout({
   children,
@@ -7,43 +20,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body>
-        <div className="min-h-screen flex flex-col">
-          <header className="bg-white border-b border-gray-200 shadow-sm">
-            <nav className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-              <Link href="/" className="text-2xl font-bold text-primary">
-                DataPilot
-              </Link>
-              <div className="flex gap-4">
-                <Link href="/datasets" className="text-gray-600 hover:text-primary">
-                  Datasets
-                </Link>
-                <Link href="/analyses" className="text-gray-600 hover:text-primary">
-                  Analyses
-                </Link>
-                <Link href="/reports" className="text-gray-600 hover:text-primary">
-                  Reports
-                </Link>
-                <Link href="/dashboard" className="text-gray-600 hover:text-primary">
-                  Dashboard
-                </Link>
-              </div>
-            </nav>
-          </header>
-
-          <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-8">
-            <Suspense fallback={<div>Loading...</div>}>
-              {children}
-            </Suspense>
-          </main>
-
-          <footer className="bg-gray-50 border-t border-gray-200 py-4">
-            <div className="max-w-7xl mx-auto px-4 text-center text-gray-600 text-sm">
-              <p>© 2026 DataPilot. Your AI Data Analyst.</p>
-            </div>
-          </footer>
+    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
+      <body className="min-h-screen flex flex-col font-sans">
+        <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none" aria-hidden="true">
+          <div className="orb w-[42rem] h-[42rem] -top-40 -left-40 bg-indigo-600/20" />
+          <div className="orb w-[36rem] h-[36rem] top-1/3 -right-40 bg-violet-600/15" />
+          <div className="orb w-[30rem] h-[30rem] bottom-0 left-1/4 bg-cyan-500/10" />
         </div>
+        <main className="flex-1">
+          <Suspense fallback={null}>{children}</Suspense>
+        </main>
       </body>
     </html>
   );

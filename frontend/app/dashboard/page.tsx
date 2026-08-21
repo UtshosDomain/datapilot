@@ -6,6 +6,14 @@ import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { useAuthStore } from '@/hooks/useAuth';
 import { ErrorBanner, Spinner } from '@/components/Feedback';
+import Navbar from '@/components/Navbar';
+import {
+  ArrowRightIcon,
+  ChartIcon,
+  DatabaseIcon,
+  DocIcon,
+  UploadIcon,
+} from '@/components/icons';
 
 interface Stats {
   datasets: number;
@@ -14,27 +22,34 @@ interface Stats {
 }
 
 interface StatCardProps {
+  icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: number | null;
   caption: string;
   href?: string;
   linkText?: string;
+  tint: string;
 }
 
-function StatCard({ label, value, caption, href, linkText }: StatCardProps) {
+function StatCard({ icon: Icon, label, value, caption, href, linkText, tint }: StatCardProps) {
   return (
-    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm flex flex-col">
-      <h3 className="text-gray-600 text-sm font-semibold mb-2">{label}</h3>
-      <p className="text-3xl font-bold text-gray-900">
+    <div className="card card-hover p-6 flex flex-col relative overflow-hidden">
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+      <div className={`mb-4 inline-flex self-start rounded-xl border border-white/10 bg-gradient-to-b ${tint} p-2.5`}>
+        <Icon className="h-5 w-5" />
+      </div>
+      <h3 className="text-slate-400 text-xs font-semibold uppercase tracking-wider">{label}</h3>
+      <p className="font-display text-4xl font-bold text-white mt-1.5">
         {value === null ? '–' : value}
       </p>
-      <p className="text-gray-600 text-sm mt-1">{caption}</p>
+      <p className="text-slate-500 text-sm mt-1">{caption}</p>
       {href && linkText && (
         <Link
           href={href}
-          className="text-sm text-blue-600 hover:underline mt-3 self-start"
+          className="inline-flex items-center gap-1 text-sm font-medium text-primary-soft hover:text-white mt-4"
         >
-          {linkText} →
+          {linkText}
+          <ArrowRightIcon className="h-3.5 w-3.5" />
         </Link>
       )}
     </div>
@@ -97,102 +112,119 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-6xl mx-auto py-12 px-4" aria-label="Dashboard loading">
-        <Spinner label="Checking your session…" />
-      </div>
+      <>
+        <Navbar />
+        <div className="max-w-6xl mx-auto py-40 px-4" aria-label="Dashboard loading">
+          <Spinner label="Checking your session…" />
+        </div>
+      </>
     );
   }
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">Dashboard</h1>
-        <button
-          onClick={handleLogout}
-          aria-label="Log out of DataPilot"
-          className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
-        >
-          Logout
-        </button>
+    <>
+      <Navbar />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-32 pb-8 w-full">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-10">
+          <div>
+            <p className="badge-pill mb-3 !py-1">Workspace</p>
+            <h1 className="font-display text-4xl font-bold text-white tracking-tight">
+              Welcome back{user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}
+            </h1>
+            <p className="text-slate-400 mt-2">
+              Here&apos;s what&apos;s happening across your data.
+            </p>
+          </div>
+          <button onClick={handleLogout} aria-label="Log out of DataPilot" className="btn-secondary text-sm self-start sm:self-auto">
+            Logout
+          </button>
+        </div>
+
+        {error && <ErrorBanner message={error} onRetry={fetchStats} />}
+        {statsLoading && !stats && <Spinner label="Loading your stats…" />}
+
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
+          <StatCard
+            icon={DatabaseIcon}
+            label="Datasets"
+            value={stats?.datasets ?? null}
+            caption="Uploaded data files"
+            href="/datasets"
+            linkText="Manage datasets"
+            tint="from-indigo-500/25 to-indigo-500/0 text-indigo-300"
+          />
+          <StatCard
+            icon={ChartIcon}
+            label="Analyses"
+            value={stats?.analyses ?? null}
+            caption="Questions answered"
+            href="/analyses"
+            linkText="View history"
+            tint="from-violet-500/25 to-violet-500/0 text-violet-300"
+          />
+          <StatCard
+            icon={DocIcon}
+            label="Reports"
+            value={stats?.reports ?? null}
+            caption="Business documents"
+            href="/reports"
+            linkText="Open reports"
+            tint="from-cyan-500/25 to-cyan-500/0 text-cyan-300"
+          />
+          <StatCard
+            icon={UploadIcon}
+            label="Get started"
+            value={null}
+            caption="Upload a file to begin"
+            href="/datasets/upload"
+            linkText="Upload data"
+            tint="from-emerald-500/25 to-emerald-500/0 text-emerald-300"
+          />
+        </div>
+
+        <section className="card relative overflow-hidden">
+          <div className="orb w-[24rem] h-[24rem] -top-32 -right-20 bg-indigo-600/15" aria-hidden="true" />
+          <div className="p-8 sm:p-10 relative">
+            <div className="flex items-center gap-3 mb-6">
+              <span className="rounded-xl bg-gradient-to-b from-indigo-500/25 to-indigo-500/0 border border-white/10 p-2.5">
+                <BoltIconSmall />
+              </span>
+              <h2 className="font-display text-2xl font-bold text-white">Get started</h2>
+            </div>
+            <div className="grid md:grid-cols-[auto_1fr_auto] gap-6 items-center">
+              <ol className="space-y-3">
+                {[
+                  'Upload a CSV, Excel, or Parquet file',
+                  'Explore your data with automatic profiling',
+                  'Ask natural-language questions about your data',
+                  'Receive validated insights and visualizations',
+                ].map((step, i) => (
+                  <li key={i} className="flex items-center gap-3">
+                    <span className="flex-shrink-0 h-7 w-7 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center text-xs font-bold shadow-glow">
+                      {i + 1}
+                    </span>
+                    <span className="text-sm text-slate-300">{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="hidden md:block h-16 w-px bg-white/[0.07]" />
+              <Link href="/datasets/upload" className="btn-primary whitespace-nowrap">
+                <UploadIcon className="h-4 w-4" />
+                Upload your first dataset
+              </Link>
+            </div>
+          </div>
+        </section>
       </div>
+    </>
+  );
+}
 
-      <p className="text-gray-600 -mt-6 mb-8">
-        Welcome back{user?.full_name ? `, ${user.full_name}` : ''}. Here&apos;s an
-        overview of your workspace.
-      </p>
-
-      {error && <ErrorBanner message={error} onRetry={fetchStats} />}
-      {statsLoading && !stats && <Spinner label="Loading your stats…" />}
-
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard
-          label="Datasets"
-          value={stats?.datasets ?? null}
-          caption="Uploaded datasets"
-          href="/datasets"
-          linkText="Manage datasets"
-        />
-        <StatCard
-          label="Analyses"
-          value={stats?.analyses ?? null}
-          caption="Questions answered"
-          href="/analyses"
-          linkText="View history"
-        />
-        <StatCard
-          label="Reports"
-          value={stats?.reports ?? null}
-          caption="Generated reports"
-          href="/reports"
-          linkText="Open reports"
-        />
-        <StatCard
-          label="Get started"
-          value={null}
-          caption="Upload a file to begin"
-          href="/datasets/upload"
-          linkText="Upload data"
-        />
-      </div>
-
-      <section className="bg-blue-50 border border-blue-200 rounded-lg p-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">Get Started</h2>
-        <p className="text-gray-600 mb-6">
-          Welcome to DataPilot! To begin your data analysis journey:
-        </p>
-        <ol className="space-y-3 mb-6">
-          <li className="flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-sm font-semibold">
-              1
-            </span>
-            <span className="text-gray-700">Upload a CSV, Excel, or Parquet file</span>
-          </li>
-          <li className="flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-sm font-semibold">
-              2
-            </span>
-            <span className="text-gray-700">Explore your data with automatic profiling</span>
-          </li>
-          <li className="flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-sm font-semibold">
-              3
-            </span>
-            <span className="text-gray-700">Ask natural-language questions about your data</span>
-          </li>
-          <li className="flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-sm font-semibold">
-              4
-            </span>
-            <span className="text-gray-700">Receive AI-generated insights and visualizations</span>
-          </li>
-        </ol>
-        <Link
-          href="/datasets/upload"
-          className="inline-block px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:bg-secondary transition"
-        >
-          Upload Your First Dataset
-        </Link>
-      </section>
-    </div>
+function BoltIconSmall() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 text-indigo-300">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    </svg>
   );
 }

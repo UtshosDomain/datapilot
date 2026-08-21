@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import axios from 'axios';
+import Navbar from '@/components/Navbar';
+import { ErrorBanner, Spinner } from '@/components/Feedback';
+import { ArrowRightIcon, ChartIcon } from '@/components/icons';
 
 interface Analysis {
   id: string;
@@ -13,11 +16,11 @@ interface Analysis {
   updated_at: string | null;
 }
 
-const STATUS_BADGE: Record<string, { label: string; classes: string }> = {
-  completed: { label: 'Completed', classes: 'bg-green-100 text-green-800' },
-  failed: { label: 'Failed', classes: 'bg-red-100 text-red-800' },
-  pending: { label: 'Pending', classes: 'bg-yellow-100 text-yellow-800' },
-  running: { label: 'Running', classes: 'bg-blue-100 text-blue-800' },
+const STATUS_BADGE: Record<string, { label: string; dot: string; classes: string }> = {
+  completed: { label: 'Completed', dot: 'bg-emerald-400', classes: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10' },
+  failed: { label: 'Failed', dot: 'bg-rose-400', classes: 'text-rose-300 border-rose-400/30 bg-rose-400/10' },
+  pending: { label: 'Pending', dot: 'bg-amber-400', classes: 'text-amber-300 border-amber-400/30 bg-amber-400/10' },
+  running: { label: 'Running', dot: 'bg-indigo-400', classes: 'text-indigo-300 border-indigo-400/30 bg-indigo-400/10' },
 };
 
 export default function AnalysesPage() {
@@ -44,74 +47,81 @@ export default function AnalysesPage() {
     fetchAnalyses();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="max-w-6xl mx-auto py-12 px-4">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
-          <p className="mt-4 text-gray-600">Loading analyses...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-6xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Analysis History</h1>
-        <p className="text-gray-600">View your past data analyses and results</p>
-      </div>
+    <>
+      <Navbar />
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 mb-8">
-          <p className="text-red-700">{error}</p>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-32 pb-8 w-full">
+        <div className="mb-10">
+          <p className="badge-pill mb-3 !py-1">History</p>
+          <h1 className="font-display text-4xl font-bold text-white tracking-tight">Analyses</h1>
+          <p className="text-slate-400 mt-2">Every question you&apos;ve asked, with validated answers.</p>
         </div>
-      )}
 
-      {analyses.length === 0 ? (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">No analyses yet</h2>
-          <p className="text-gray-600 mb-6">Start by uploading a dataset and asking questions</p>
-          <Link
-            href="/datasets"
-            className="inline-block px-6 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700"
-          >
-            Go to Datasets
-          </Link>
-        </div>
-      ) : (
-        <div className="grid gap-6">
-          {analyses.map((analysis) => {
-            const badge = STATUS_BADGE[analysis.status] || {
-              label: analysis.status,
-              classes: 'bg-gray-100 text-gray-800',
-            };
-            return (
-              <Link
-                key={analysis.id}
-                href={`/analyses/${analysis.id}`}
-                className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-start justify-between gap-4">
+        {loading && (
+          <div className="card p-16">
+            <Spinner label="Loading analyses…" />
+          </div>
+        )}
+
+        {!loading && error && <ErrorBanner message={error} />}
+
+        {!loading && !error && analyses.length === 0 && (
+          <div className="card p-14 text-center relative overflow-hidden">
+            <div className="orb w-[22rem] h-[22rem] -top-24 left-1/2 -translate-x-1/2 bg-violet-600/15" aria-hidden="true" />
+            <div className="relative">
+              <span className="inline-flex rounded-2xl bg-gradient-to-b from-violet-500/25 to-transparent border border-white/10 p-4 mb-5">
+                <ChartIcon className="h-7 w-7 text-violet-300" />
+              </span>
+              <h2 className="font-display text-xl font-semibold text-white">No analyses yet</h2>
+              <p className="text-slate-400 mt-2 max-w-sm mx-auto">
+                Start by opening a dataset and asking your first question.
+              </p>
+              <Link href="/datasets" className="btn-primary mt-6">
+                Go to datasets
+                <ArrowRightIcon className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {!loading && !error && analyses.length > 0 && (
+          <div className="space-y-3">
+            {analyses.map((analysis) => {
+              const badge = STATUS_BADGE[analysis.status] || {
+                label: analysis.status,
+                dot: 'bg-slate-400',
+                classes: 'text-slate-300 border-white/15 bg-white/5',
+              };
+              return (
+                <Link
+                  key={analysis.id}
+                  href={`/analyses/${analysis.id}`}
+                  className="card card-hover p-5 sm:p-6 flex items-start justify-between gap-4 group"
+                >
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-lg font-semibold text-gray-900 break-words">
+                    <h3 className="font-medium text-white break-words leading-snug group-hover:text-primary-soft transition-colors">
                       {analysis.question}
                     </h3>
-                    <p className="text-gray-600 text-sm mt-1">
+                    <p className="text-slate-500 text-xs mt-1.5">
                       {new Date(analysis.created_at).toLocaleString()}
                     </p>
                   </div>
-                  <span
-                    className={`inline-block ${badge.classes} px-3 py-1 rounded-full text-sm font-semibold shrink-0`}
-                  >
-                    {badge.label}
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1.5 border ${badge.classes} px-2.5 py-1 rounded-full text-xs font-semibold`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
+                      {badge.label}
+                    </span>
+                    <ArrowRightIcon className="h-4 w-4 text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
