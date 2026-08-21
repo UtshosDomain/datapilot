@@ -31,7 +31,9 @@ services:
     healthCheckPath: /api/v1/health/ready
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     # Migrations run before the app binds its port; if they fail, boot fails loudly.
-    startCommand: python -m alembic upgrade head && gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --threads 2 --bind 0.0.0.0:$PORT --timeout 300 --graceful-timeout 60 --access-logfile - --error-logfile -
+    # wait_for_db defends against the blueprint race where Postgres is still
+    # provisioning when the web service's first deploy boots.
+    startCommand: python -m app.database.wait_for_db && python -m alembic upgrade head && gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --threads 2 --bind 0.0.0.0:$PORT --timeout 300 --graceful-timeout 60 --access-logfile - --error-logfile -
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
