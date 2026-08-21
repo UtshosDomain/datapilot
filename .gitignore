@@ -56,6 +56,9 @@ out/
 build/
 *.tsbuildinfo
 
+# Exception: frontend/lib is TypeScript source, not a Python build artifact
+!frontend/lib/
+
 # Database
 *.db
 *.sqlite
