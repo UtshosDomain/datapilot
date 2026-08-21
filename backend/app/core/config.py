@@ -1,9 +1,11 @@
 """Backend configuration"""
+import json
 import os
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional, Union
 
-from pydantic_settings import BaseSettings
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, EnvSettingsSource
 
 
 # Placeholder JWT secrets we refuse to accept outside development.
@@ -12,6 +14,20 @@ _INSECURE_JWT_SECRETS = {
     "your-secret-key-change-in-production",
     "your_super_secret_jwt_key_change_this_in_production",
 }
+
+
+class _RawStringEnvSource(EnvSettingsSource):
+    """Env source that hands CORS_ORIGINS through unparsed.
+
+    Default behaviour JSON-decodes complex fields and hard-crashes boot on
+    any non-strict-JSON value (a stray quote in a dashboard is enough). The
+    field validator below parses tolerantly instead.
+    """
+
+    def prepare_field_value(self, field_name, field, value, value_is_complex):
+        if field_name == "CORS_ORIGINS":
+            return value
+        return super().prepare_field_value(field_name, field, value, value_is_complex)
 
 
 class Settings(BaseSettings):
@@ -36,8 +52,46 @@ class Settings(BaseSettings):
     JWT_EXPIRATION_MINUTES: int = 30
     JWT_REFRESH_EXPIRATION_DAYS: int = 7
 
-    # CORS
-    CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost"]
+    # CORS — parsed tolerantly; accepts strict JSON arrays as well as
+    # comma-separated values with optional brackets/quotes.
+    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost"]
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, v: Union[List[str], str, None]) -> List[str]:
+        if v is None:
+            return []
+        if isinstance(v, (list, tuple)):
+            return [str(item).strip() for item in v if str(item).strip()]
+        raw = str(v).strip()
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return [str(item).strip() for item in parsed if str(item).strip()]
+        except (json.JSONDecodeError, ValueError):
+            pass
+        items = []
+        for part in raw.strip("[]").split(","):
+            cleaned = part.strip().strip("'\"").strip()
+            if cleaned:
+                items.append(cleaned)
+        return items
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls,
+        init_settings,
+        env_settings,
+        dotenv_settings,
+        file_secret_settings,
+    ):
+        return (
+            init_settings,
+            _RawStringEnvSource(settings_cls),
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     # API
     API_V1_PREFIX: str = "/api/v1"
