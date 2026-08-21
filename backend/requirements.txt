@@ -4,6 +4,8 @@ uvicorn[standard]==0.24.0
 gunicorn==21.2.0
 pydantic==2.5.0
 pydantic-settings==2.1.0
+# Required by pydantic.EmailStr (app/schemas/auth.py) — not a fastapi transitive dep.
+email-validator==2.3.0
 python-multipart==0.0.6
 
 # Database
