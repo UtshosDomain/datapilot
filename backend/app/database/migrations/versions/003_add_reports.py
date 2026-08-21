@@ -10,7 +10,7 @@ from sqlalchemy.dialects import postgresql
 
 
 revision = "003_add_reports"
-down_revision = "002_add_datasets"
+down_revision = "002b_add_analyses"
 branch_labels = None
 depends_on = None
 
