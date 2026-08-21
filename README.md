@@ -9,7 +9,7 @@ conversations, and downloadable business reports — without writing SQL or Pyth
 
 ---
 
-## Feature Overview (Phases 1–8 complete)
+## Feature Overview (Phases 1–10 complete)
 
 | Capability | What you get |
 |---|---|
@@ -20,10 +20,11 @@ conversations, and downloadable business reports — without writing SQL or Pyth
 | **Visualizations** | Auto-suggested Plotly charts from result shapes |
 | **Conversations** | Multi-turn chat per dataset; the planner is primed with recent history |
 | **Reports** | One-click business report (exec summary, findings, recommendations, validation verdict, methodology, results) as HTML + cached PDF download |
+| **Production ops** | Multi-stage non-root Docker images with healthchecks, one-shot migrations, JSON logging with per-request correlation IDs, security headers, auth rate limiting, liveness/readiness probes, GitHub Actions CI |
 
 Phase completion details live in [`PHASE6_COMPLETE.md`](./PHASE6_COMPLETE.md),
 [`PHASE7_COMPLETE.md`](./PHASE7_COMPLETE.md), [`PHASE8_COMPLETE.md`](./PHASE8_COMPLETE.md),
-and [`PHASE9_COMPLETE.md`](./PHASE9_COMPLETE.md).
+[`PHASE9_COMPLETE.md`](./PHASE9_COMPLETE.md), and [`PHASE10_COMPLETE.md`](./PHASE10_COMPLETE.md).
 
 ---
 
@@ -62,15 +63,27 @@ cd backend
 python -m alembic upgrade head
 ```
 
-### Docker (alternative)
+### Docker
+
+Development (hot reload, source bind mounts):
 
 ```bash
 docker-compose up -d
 docker-compose exec backend python -m alembic upgrade head
 ```
 
+Production (`docker-compose.prod.yml` — baked images, no bind mounts, one-shot
+migration runner, rotated logs, databases not exposed to the host):
+
+```bash
+cp .env.example .env        # then set strong secrets + CORS_ORIGINS
+docker compose -f docker-compose.prod.yml up -d --build
+curl http://localhost:8000/api/v1/health/ready   # {"status":"ready",...}
+```
+
 > **Security note:** `ENVIRONMENT != development` refuses to boot with the
-> placeholder JWT secret — set a strong `JWT_SECRET_KEY` before deploying.
+> placeholder JWT secret — set a strong `JWT_SECRET_KEY` (e.g.
+> `openssl rand -hex 32`) before deploying.
 
 ---
 
@@ -78,12 +91,13 @@ docker-compose exec backend python -m alembic upgrade head
 
 ```bash
 cd backend
-python -m pytest tests/ -q        # 145+ tests; SQLite, no services needed
+python -m pytest tests/ -q        # 159 tests; SQLite, no services needed
 ```
 
 The suite covers auth, dataset ingestion/profiling, the analysis orchestrator
-(with a scriptable fake LLM), conversations, reports/PDF generation, and
-cross-cutting hardening (error handling, pagination, payload slimming).
+(with a scriptable fake LLM), conversations, reports/PDF generation,
+cross-cutting hardening (error handling, pagination, payload slimming), and
+production ops (security headers, correlation IDs, rate limiting, health probes).
 No network access or API keys required.
 
 ```bash
@@ -158,10 +172,11 @@ and reports replay results without re-running the LLM.
 ## Tech Stack
 
 - **Frontend**: Next.js 14, TypeScript, Tailwind CSS, Plotly.js
-- **Backend**: FastAPI, Python 3.11+, SQLAlchemy 2, Alembic
+- **Backend**: FastAPI, Python 3.11+, SQLAlchemy 2, Alembic, Gunicorn
 - **Data**: DuckDB (in-dataset SQL), Pandas, NumPy
 - **LLM**: OpenAI API and/or Claude (Anthropic)
-- **Storage**: PostgreSQL (+ Redis reserved for Phase 10 queues)
+- **Storage**: PostgreSQL (+ Redis in the stack, reserved for queues)
+- **Ops**: Docker Compose, GitHub Actions CI
 
 ## License
 

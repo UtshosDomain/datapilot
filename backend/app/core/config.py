@@ -52,6 +52,14 @@ class Settings(BaseSettings):
 
     # Logging
     LOG_LEVEL: str = "INFO"
+    # Force JSON logs on/off; None = auto (JSON outside development).
+    LOG_JSON: Optional[bool] = None
+
+    # Rate limiting (Phase 10): fixed-window, in-memory, applied to auth
+    # routes. Per-instance state — switch to a shared store when running
+    # multiple replicas.
+    AUTH_RATE_LIMIT_MAX_REQUESTS: int = 10
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
     # LLM
     OPENAI_API_KEY: Optional[str] = None

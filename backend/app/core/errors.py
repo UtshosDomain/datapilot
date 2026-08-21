@@ -10,6 +10,8 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.logging_config import request_id_var
+
 logger = logging.getLogger(__name__)
 
 
@@ -18,10 +20,12 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
     Without this the client receives an opaque traceback page (or a bare
     "Internal Server Error" text) and no correlation ID. Every unhandled
-    error now produces a JSON body plus a request_id that matches the id in
-    the server logs.
+    error now produces a JSON body plus a request_id that matches both the
+    ``X-Request-ID`` response header and the server logs.
     """
-    request_id = uuid.uuid4().hex[:12]
+    # Reuse the middleware-assigned id when present so header, body, and
+    # logs all correlate; fall back to a fresh id otherwise.
+    request_id = request_id_var.get() or uuid.uuid4().hex[:12]
     logger.exception(
         "Unhandled error on %s %s [request_id=%s]",
         request.method,

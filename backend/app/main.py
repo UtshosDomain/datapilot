@@ -4,8 +4,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.errors import register_error_handlers
+from app.core.logging_config import setup_logging
+from app.core.middleware import (
+    ObservabilityMiddleware,
+    RateLimitMiddleware,
+)
 from app.api.v1 import api_router
 from app.database.database import Base, engine
+
+# Structured logging first so everything after it is captured consistently.
+setup_logging()
 
 # Create tables
 Base.metadata.create_all(bind=engine)
@@ -16,6 +24,16 @@ app = FastAPI(
     version=settings.PROJECT_VERSION,
     description="AI-powered Data Analyst Platform",
 )
+
+# Middleware order matters: the last one added runs first (outermost).
+app.add_middleware(
+    RateLimitMiddleware,
+    max_requests=settings.AUTH_RATE_LIMIT_MAX_REQUESTS,
+    window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
+)
+# Pure-ASGI and outermost: correlation ids, security headers, access logs,
+# and clean JSON 500s on every response path (including errors).
+app.add_middleware(ObservabilityMiddleware)
 
 # Add CORS middleware
 app.add_middleware(

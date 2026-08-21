@@ -1,0 +1,70 @@
+# DataPilot — Render Blueprint
+# Deploys the FastAPI backend + a free PostgreSQL database.
+#
+# Usage: Render Dashboard → New → Blueprint → pick this repo.
+# After the FIRST deploy completes:
+#   1. Deploy the frontend to Vercel and note your *.vercel.app domain.
+#   2. Update the CORS_ORIGINS env var on datapilot-api (Environment tab)
+#      to include that exact origin, e.g. ["https://datapilot.vercel.app"].
+#      Render redeploys automatically when env vars change.
+#
+# NOTE (free plan): uploads go to /tmp/uploads which is EPHEMERAL — files are
+# lost on redeploy/restart. Attach a persistent disk (paid plans) at
+# /var/data and set UPLOAD_DIR=/var/data/uploads for durable storage.
+
+databases:
+  - name: datapilot-db
+    databaseName: datapilot
+    user: datapilot
+    plan: free
+    postgresMajorVersion: "15"
+
+services:
+  - type: web
+    name: datapilot-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/v1/health/ready
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    # Migrations run before the app binds its port; if they fail, boot fails loudly.
+    startCommand: python -m alembic upgrade head && gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --threads 2 --bind 0.0.0.0:$PORT --timeout 300 --graceful-timeout 60 --access-logfile - --error-logfile -
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ENVIRONMENT
+        value: production
+      # Strong random secret generated once at blueprint create time.
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRATION_MINUTES
+        value: "60"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: datapilot-db
+          property: connectionString
+      # UPDATE after the Vercel deploy — must exactly match your frontend origin.
+      - key: CORS_ORIGINS
+        value: '["https://REPLACE-WITH-YOUR-FRONTEND.vercel.app"]'
+      # Free-plan instances have an ephemeral filesystem.
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
+      - key: MAX_FILE_SIZE_MB
+        value: "100"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: AUTH_RATE_LIMIT_MAX_REQUESTS
+        value: "10"
+      - key: AUTH_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+      # Optional LLM keys — set real values in the dashboard or leave blank;
+      # every pipeline stage falls back to deterministic behaviour without them.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

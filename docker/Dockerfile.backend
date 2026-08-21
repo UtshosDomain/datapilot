@@ -1,26 +1,65 @@
-# Backend Dockerfile
+# Backend Dockerfile — production (Phase 10)
+# Multi-stage: wheels are built in a builder stage so the runtime image
+# stays slim and contains no compilers. Runs as non-root behind gunicorn
+# with uvicorn workers.
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt .
+RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
+
+
 FROM python:3.11-slim
+
+LABEL org.opencontainers.image.title="DataPilot API"
+LABEL org.opencontainers.image.description="AI-powered Data Analyst Platform backend"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    postgresql-client \
-    git \
+# Runtime shared libraries for psycopg2, plus curl for the healthcheck.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=builder /wheels /wheels
+RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt \
+    && rm -rf /wheels
 
-# Copy application code
 COPY backend/ .
 
-# Create non-root user
-RUN useradd -m -u 1000 datapilot && chown -R datapilot /app
+# Uploads directory must be writable by the app user; bind mounts inherit
+# the host directory's permissions, so chown at build time only covers the
+# in-image default.
+RUN mkdir -p /app/uploads && \
+    useradd --create-home --uid 1000 datapilot && \
+    chown -R datapilot:datapilot /app
+
 USER datapilot
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://localhost:8000/api/v1/health/live || exit 1
+
+# Workers = 2*CPU+1 would over-provision small hosts; 4 is a sane default,
+# override with GUNICORN_WORKERS as needed. Timeout covers long LLM calls.
+CMD ["sh", "-c", "gunicorn app.main:app \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --workers ${GUNICORN_WORKERS:-4} \
+    --bind 0.0.0.0:8000 \
+    --timeout 300 \
+    --graceful-timeout 60 \
+    --access-logfile - \
+    --error-logfile -"]

@@ -1,0 +1,127 @@
+# DataPilot — production deployment (Phase 10)
+#
+# Usage:
+#   cp .env.example .env   # then edit secrets!
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Differences from the dev docker-compose.yml:
+#   - no source bind mounts (code is baked into images)
+#   - no dev flags (--reload / npm run dev)
+#   - databases are NOT exposed to the host network
+#   - restart policies + log rotation on every service
+#   - migrations run as a one-shot service before the API starts
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: datapilot-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    logging: &default_logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - datapilot_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: datapilot-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default_logging
+    networks:
+      - datapilot_network
+
+  # One-shot migration runner; backend waits for it to exit cleanly.
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: datapilot-migrate
+    env_file: .env
+    command: ["sh", "-c", "python -m alembic upgrade head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    logging: *default_logging
+    networks:
+      - datapilot_network
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: datapilot-backend
+    env_file: .env
+    ports:
+      # Published because the browser talks to the API directly
+      # (NEXT_PUBLIC_API_URL). Put a TLS-terminating reverse proxy in front
+      # of this + the frontend before any real-world exposure.
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    logging: *default_logging
+    networks:
+      - datapilot_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME}
+    container_name: datapilot-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default_logging
+    networks:
+      - datapilot_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:
+
+networks:
+  datapilot_network:
+    driver: bridge
